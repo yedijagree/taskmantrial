@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Management - Multi-View Hub</title>
+    <style>
+        :root {
+            --primary: #246fe0;
+            --bg-main: #ffffff;
+            --bg-sidebar: #f8f9fa;
+            --bg-kanban: #f4f5f7;
+            --text-dark: #202020;
+            --text-muted: #808080;
+            --border-color: #ebebeb;
+            --hover-bg: #f3f4f6;
+        }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        body { margin: 0; display: flex; height: 100vh; background-color: var(--bg-main); color: var(--text-dark); overflow: hidden; }
+        
+        /* --- Login Screen --- */
+        #login-container { display: flex; width: 100vw; height: 100vh; justify-content: center; align-items: center; background: #f0f4f8; position: absolute; top: 0; left: 0; z-index: 1000; }
+        .login-card { background: white; padding: 40px; border-radius: 12px; width: 380px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); text-align: center; }
+        .login-card h2 { margin-top: 0; font-size: 24px; font-weight: 600; color: var(--primary); margin-bottom: 5px; }
+        .login-card p { color: var(--text-muted); font-size: 14px; margin-bottom: 25px; }
+        .login-card input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; outline: none; }
+        .login-card input:focus { border-color: var(--primary); }
+        .login-card button { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 20px; font-weight: 600; font-size: 14px; cursor: pointer; transition: transform 0.1s; margin-bottom: 10px; }
+        .login-card button:active { transform: scale(0.98); }
+        .login-card .btn-secondary { background: white; color: var(--text-muted); border: 1px solid var(--border-color); }
+        .login-card .btn-secondary:hover { background: var(--hover-bg); }
+        #login-error { color: #d32f2f; font-size: 13px; margin-bottom: 15px; display: none; }
+
+        /* --- Main App Container --- */
+        #app-container { display: flex; width: 100%; height: 100%; }
+
+        /* Sidebar */
+        .sidebar { width: 260px; background: var(--bg-sidebar); border-right: 1px solid var(--border-color); padding: 20px 10px; display: flex; flex-direction: column; overflow-y: auto; transition: width 0.3s ease, padding 0.3s ease; flex-shrink: 0; }
+        .sidebar.collapsed { width: 0; padding: 20px 0; overflow: hidden; border-right: none; }
+        .sidebar-header { display: flex; justify-content: space-between; align-items: center; margin: 10px 10px 30px 10px; min-width: 240px; }
+        .sidebar h2 { margin: 0; font-size: 20px; font-weight: 600; color: var(--text-dark); }
+        .btn-logout { background: none; border: none; color: var(--text-muted); font-size: 12px; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
+        .btn-logout:hover { background: #e0e0e0; color: #333; }
+        .filter-group { margin-bottom: 25px; min-width: 240px; }
+        .filter-header { display: flex; justify-content: space-between; align-items: center; padding: 0 10px; margin-bottom: 8px; }
+        .filter-header h3 { font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; margin: 0; letter-spacing: 0.5px; }
+        .filter-actions { display: flex; gap: 8px; }
+        .btn-add-small { background: none; color: var(--primary); border: none; cursor: pointer; font-size: 12px; font-weight: 600; padding: 0; }
+        .btn-add-small:hover { text-decoration: underline; }
+        .btn-manage { color: var(--text-muted); text-decoration: none !important; font-size: 14px; }
+        .btn-manage:hover { color: var(--text-dark); }
+        .sidebar button.filter-btn { background: none; border: none; color: var(--text-dark); padding: 10px; text-align: left; width: 100%; cursor: pointer; border-radius: 6px; font-size: 14px; transition: background 0.2s; margin-bottom: 2px; }
+        .sidebar button.filter-btn:hover { background: #ebebeb; }
+        .sidebar button.filter-btn.active { background: #e0ebfb; color: var(--primary); font-weight: 500; }
+        
+        /* Main Content */
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: hidden; }
+        .header { padding: 40px 60px 20px; display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
+        .header-title-wrapper { display: flex; align-items: center; gap: 15px; }
+        .header h1 { margin: 0; font-size: 28px; font-weight: 700; }
+        .btn-toggle-sidebar { background: white; border: 1px solid var(--border-color); font-size: 13px; font-weight: 600; padding: 8px 16px; border-radius: 20px; cursor: pointer; color: var(--text-dark); display: flex; align-items: center; gap: 6px; transition: background 0.2s; }
+        .btn-toggle-sidebar:hover { background: var(--hover-bg); }
+        .header-actions { display: flex; gap: 15px; align-items: center; }
+        
+        /* View Toggles */
+        .view-toggles { display: flex; background: var(--hover-bg); border-radius: 20px; padding: 3px; }
+        .view-toggles button { background: none; border: none; padding: 6px 15px; border-radius: 17px; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; transition: 0.2s; }
+        .view-toggles button.active { background: white; color: var(--text-dark); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+        .btn-primary { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 20px; cursor: pointer; font-weight: 600; font-size: 14px; box-shadow: 0 2px 5px rgba(36, 111, 224, 0.3); }
+        .btn-primary:active { transform: scale(0.95); }
+        .btn-outline { background: white; border: 1px solid var(--border-color); padding: 8px 15px; border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-dark); }
+        .btn-outline:hover { background: var(--hover-bg); }
+
+        /* --- List View --- */
+        .task-list { padding: 0 60px 40px; display: flex; flex-direction: column; overflow-y: auto; height: 100%; }
+        .task-row { display: flex; align-items: flex-start; padding: 16px 0; border-bottom: 1px solid var(--border-color); position: relative; }
+        .task-row:hover .task-actions { opacity: 1; }
+        
+        /* List Checkbox */
+        .task-checkbox-container { padding-top: 2px; margin-right: 15px; cursor: pointer; }
+        .custom-checkbox { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d0d0d0; display: flex; justify-content: center; align-items: center; transition: all 0.2s; }
+        .task-row.completed .custom-checkbox { border-color: var(--primary); background: var(--primary); }
+        .task-row.completed .custom-checkbox::after { content: '✓'; color: white; font-size: 14px; font-weight: bold; }
+        
+        /* Task Text formatting */
+        .task-content { flex: 1; user-select: none; }
+        .task-title { font-size: 16px; font-weight: 500; margin-bottom: 4px; display: block; transition: color 0.2s; }
+        .task-row.completed .task-title { text-decoration: line-through; color: var(--text-muted); }
+        .task-meta { font-size: 12px; color: var(--text-muted); display: flex; gap: 12px; align-items: center; margin-bottom: 6px; margin-top: 4px; }
+        .badge { background: var(--hover-bg); padding: 3px 8px; border-radius: 4px; font-weight: 500; }
+        .task-desc { font-size: 13px; color: var(--text-muted); margin-bottom: 8px; line-height: 1.4; }
+        
+        /* Extras (Subtasks/Notes) */
+        .task-extras { font-size: 13px; margin-top: 10px; padding-left: 15px; border-left: 2px solid var(--border-color); }
+        .task-notes { color: #666; margin-bottom: 10px; font-style: italic; }
+        .subtask-item { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; color: #555; }
+        .subtask-item input[type="checkbox"] { accent-color: var(--primary); width: 14px; height: 14px; margin-top: 3px; }
+        
+        /* Hover Actions */
+        .task-actions { opacity: 0; display: flex; gap: 8px; transition: opacity 0.2s; }
+        .task-actions button { background: var(--hover-bg); border: none; font-size: 12px; cursor: pointer; padding: 6px 12px; border-radius: 15px; font-weight: 500; color: var(--text-dark); }
+        .task-actions button:hover { background: #e2e2e2; }
+
+        /* --- Kanban Board --- */
+        .kanban-board { padding: 20px 60px 40px; display: none; gap: 20px; overflow-x: auto; overflow-y: hidden; height: 100%; align-items: flex-start; }
+        .kanban-column { background: var(--bg-kanban); border-radius: 10px; width: 320px; min-width: 320px; display: flex; flex-direction: column; max-height: calc(100vh - 150px); }
+        .kanban-header { padding: 15px; font-weight: 600; font-size: 14px; color: var(--text-dark); display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e0e2e5; }
+        .kanban-count { background: #dfe1e6; color: #42526e; padding: 2px 8px; border-radius: 12px; font-size: 12px; }
+        .kanban-tasks-container { padding: 10px 15px; flex: 1; overflow-y: auto; min-height: 100px; }
+        
+        /* Organized Card Styling */
+        .kanban-card { background: white; border-radius: 8px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); cursor: grab; border: 1px solid var(--border-color); transition: all 0.2s; user-select: none; }
+        .kanban-card:active { cursor: grabbing; }
+        .kanban-card:hover { border-color: var(--primary); box-shadow: 0 4px 10px rgba(36, 111, 224, 0.08); }
+        .card-top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+        .kanban-card .task-title { font-size: 14px; font-weight: 600; color: var(--text-dark); line-height: 1.3; margin: 0; flex: 1; }
+        .card-badges-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; font-size: 11px; }
+        .card-badge-dept { background: #f0f4f8; color: #244160; padding: 2px 6px; border-radius: 4px; font-weight: 500; }
+        .card-status-select { font-size: 11px; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border-color); background: var(--hover-bg); color: var(--text-dark); outline: none; cursor: pointer; font-weight: 500; }
+        .card-status-select:focus { border-color: var(--primary); }
+        .card-info-row { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--text-muted); align-items: center; padding-top: 6px; border-top: 1px dashed var(--border-color); margin-top: 6px; }
+        .card-footer-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; background: #fafafa; padding: 6px -14px -14px -14px; margin: 8px -14px -14px -14px; padding: 6px 10px; border-radius: 0 0 8px 8px; border-top: 1px solid var(--border-color); }
+        .card-footer-actions button { background: white; border: 1px solid var(--border-color); color: var(--text-dark); cursor: pointer; font-size: 11px; padding: 3px 8px; border-radius: 12px; font-weight: 500; }
+        .card-footer-actions button:hover { background: var(--hover-bg); border-color: var(--primary); color: var(--primary); }
+
+        /* Add Task Directly Button in Column */
+        .add-task-kanban { background: transparent; border: none; padding: 12px 15px; color: #606060; cursor: pointer; text-align: left; font-weight: 500; transition: 0.2s; border-radius: 0 0 10px 10px; border-top: 1px solid transparent; font-size: 13px; }
+        .add-task-kanban:hover { background: #e2e6eb; color: var(--text-dark); }
+
+        /* Drag Overlay */
+        .drag-over { background: #e0e5ee !important; border: 2px dashed #a0b2c6; border-radius: 8px; }
+
+        /* --- Modals --- */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4); justify-content: center; align-items: center; z-index: 100; backdrop-filter: blur(2px); }
+        .modal-content { background: white; padding: 30px 40px; border-radius: 12px; width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .modal-content h2 { margin-top: 0; font-weight: 600; margin-bottom: 20px; }
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 13px; color: var(--text-muted); }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid #dcdcdc; border-radius: 6px; font-size: 14px; outline: none; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--primary); }
+        
+        .subtask-input-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; background: #f9f9f9; padding: 12px; border-radius: 8px; border: 1px solid var(--border-color); }
+        .subtask-input-group button { background: var(--primary); color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: 500; }
+        .subtask-input-group button:hover { background: #1c5bbd; }
+        .form-subtask-list { list-style: none; padding: 0; margin: 0; }
+        .form-subtask-list li { display: flex; justify-content: space-between; background: var(--hover-bg); padding: 8px 12px; margin-bottom: 5px; border-radius: 6px; font-size: 13px; }
+        .btn-remove-subtask { background: none; color: #999; border: none; cursor: pointer; font-weight: bold; }
+        
+        .modal-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 30px; width: 100%; }
+        .btn-cancel { padding: 10px 20px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; font-weight: 500; border-radius: 20px; }
+        .btn-cancel:hover { background: var(--hover-bg); }
+
+        .manage-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 10px; }
+        .manage-item-name { font-weight: 500; font-size: 14px; }
+        .manage-actions button { background: none; border: none; cursor: pointer; font-size: 13px; font-weight: 600; padding: 4px 8px; border-radius: 4px; }
+        .btn-edit-cat { color: var(--primary); }
+        .btn-edit-cat:hover { background: #e0ebfb; }
+        .btn-delete-cat { color: #d32f2f; }
+        .btn-delete-cat:hover { background: #ffebee; }
+    </style>
+</head>
+<body>
+
+    <div id="login-container">
+        <div class="login-card">
+            <h2>Task Hub</h2>
+            <p>Sign in to manage your tasks[cite: 1]</p>
+            <form id="loginForm">
+                <input type="text" id="loginUser" placeholder="Username" required autocomplete="off">
+                <input type="password" id="loginPass" placeholder="Password" required>
+                <div id="login-error">Invalid username or password.</div>
+                <button type="submit">Log In</button>
+                <button type="button" class="btn-secondary" onclick="register()">Create Account</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="app-container">
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h2>Task Hub</h2>
+                <button class="btn-logout" onclick="logout()">Log out</button>
+            </div>
+            
+            <div class="filter-group">
+                <button class="filter-btn active" id="btn-filter-all" onclick="filterTasks('all')">All Tasks</button>
+                <button class="filter-btn" id="btn-filter-next7" onclick="filterTasks('next7', 'Next 7 Days')">Next 7 Days</button>
+            </div>
+
+            <div class="filter-group">
+                <div class="filter-header">
+                    <h3>Lists</h3>
+                    <div class="filter-actions">
+                        <button class="btn-add-small btn-manage" onclick="openManageModal('department')" title="Manage Lists">⚙️</button>
+                        <button class="btn-add-small" onclick="addDepartment()">+ Add</button>
+                    </div>
+                </div>
+                <div id="dept-filters-container"></div>
+            </div>
+
+            <div class="filter-group">
+                <div class="filter-header">
+                    <h3>Status</h3>
+                    <div class="filter-actions">
+                        <button class="btn-add-small btn-manage" onclick="openManageModal('status')" title="Manage Statuses">⚙️</button>
+                        <button class="btn-add-small" onclick="addStatus()">+ Add</button>
+                    </div>
+                </div>
+                <div id="status-filters-container"></div>
+            </div>
+        </nav>
+
+        <main class="main-content">
+            <div class="header">
+                <div class="header-title-wrapper">
+                    <button class="btn-toggle-sidebar" id="sidebarToggleBtn" onclick="toggleSidebar()">◀ Hide Sidebar</button>
+                    <h1 id="view-title">All Tasks</h1>
+                </div>
+                <div class="header-actions">
+                    <div class="view-toggles" id="standard-view-toggles">
+                        <button id="btn-view-list" class="active" onclick="switchView('list')">List</button>
+                        <button id="btn-view-kanban" onclick="switchView('kanban')">Status</button>
+                        <button id="btn-view-dept" onclick="switchView('dept')">Departments</button>
+                    </div>
+                    <button class="btn-outline" id="btn-toggle-completed" onclick="toggleShowCompleted()">Show Completed</button>
+                    <button class="btn-primary" onclick="openNewTaskModal()">+ New Task</button>
+                </div>
+            </div>
+            
+            <div class="task-list" id="list-container"></div>
+            <div class="kanban-board" id="kanban-container"></div>
+            <div class="kanban-board" id="dept-container"></div>
+            <div class="kanban-board" id="week-container"></div>
+        </main>
+    </div>
+
+    <div class="modal" id="taskModal">
+        <div class="modal-content">
+            <h2 id="modalTitle">New Task</h2>
+            <form id="taskForm">
+                <div class="form-group">
+                    <label>Task Title</label>
+                    <input type="text" id="taskTitle" placeholder="What needs to be done?" required>
+                </div>
+                <div style="display: flex; gap: 15px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label>List / Dept</label>
+                        <select id="taskDept" required></select>
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label>Status</label>
+                        <select id="taskStatus" required></select>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 15px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label>Due Date (Optional)</label>
+                        <input type="date" id="taskDate">
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label>Reminder Time (Optional)</label>
+                        <input type="time" id="taskTime">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea id="taskDesc" rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Notes</label>
+                    <textarea id="taskNotes" rows="2"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>Subtasks</label>
+                    <div class="subtask-input-group">
+                        <input type="text" id="newSubtaskInput" placeholder="Add a specific step or sub-task...">
+                        <div style="display: flex; gap: 8px;">
+                            <input type="date" id="newSubtaskDate" style="flex: 1; font-size: 13px;" title="Subtask Date (Optional)">
+                            <input type="time" id="newSubtaskTime" style="flex: 1; font-size: 13px;" title="Subtask Reminder Time (Optional)">
+                            <button type="button" onclick="addSubtaskToForm()">Add</button>
+                        </div>
+                    </div>
+                    <ul class="form-subtask-list" id="formSubtaskList"></ul>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" id="btn-modal-delete" class="btn-cancel" style="color: #d32f2f; display: none;" onclick="deleteTaskFromModal()">Delete Task</button>
+                    <div style="display: flex; gap: 12px; margin-left: auto;">
+                        <button type="button" class="btn-cancel" onclick="closeModal()">Cancel</button>
+                        <button type="submit" class="btn-primary">Save Task</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="manageModal">
+        <div class="modal-content" style="width: 400px;">
+            <h2 id="manageModalTitle">Manage Lists</h2>
+            <div id="manageItemList"></div>
+            <div class="modal-actions" style="justify-content: flex-end;">
+                <button type="button" class="btn-primary" onclick="closeManageModal()">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let accounts = JSON.parse(localStorage.getItem('taskHubAccounts')) || {};
+        let currentUser = null; 
+        
+        let tasks = [];
+        let statuses = [];
+        let departments = [];
+
+        let currentFilter = { type: 'all', value: null };
+        let activeView = 'list'; 
+        let showCompleted = false; 
+
+        function formatDateForInput(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const btn = document.getElementById('sidebarToggleBtn');
+            sidebar.classList.toggle('collapsed');
+            if (sidebar.classList.contains('collapsed')) {
+                btn.innerText = "▶ Show Sidebar";
+            } else {
+                btn.innerText = "◀ Hide Sidebar";
+            }
+        }
+
+        window.onload = function() {
+            const lastUser = localStorage.getItem('taskHubLastUser');
+            if (lastUser) {
+                document.getElementById('loginUser').value = lastUser;
+                document.getElementById('loginPass').focus();
+            }
+        };
+
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const user = document.getElementById('loginUser').value.trim();
+            const pass = document.getElementById('loginPass').value;
+            const errorMsg = document.getElementById('login-error');
+
+            if (accounts[user] && accounts[user] === pass) {
+                errorMsg.style.display = 'none';
+                localStorage.setItem('taskHubLastUser', user);
+                initApp(user);
+            } else {
+                errorMsg.style.display = 'block';
+                errorMsg.innerText = "Invalid username or password.";
+            }
+        });
+
+        function register() {
+            const user = document.getElementById('loginUser').value.trim();
+            const pass = document.getElementById('loginPass').value;
+            const errorMsg = document.getElementById('login-error');
+
+            if (user === "" || pass === "") {
+                errorMsg.style.display = 'block';
+                errorMsg.innerText = "Please enter a username and password.";
+                return;
+            }
+
+            if (accounts[user]) {
+                errorMsg.style.display = 'block';
+                errorMsg.innerText = "Username already exists. Please log in.";
+            } else {
+                accounts[user] = pass;
+                localStorage.setItem('taskHubAccounts', JSON.stringify(accounts));
+                localStorage.setItem('taskHubLastUser', user);
+                alert("Account created! Logging you in...");
+                errorMsg.style.display = 'none';
+                initApp(user);
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            document.getElementById('app-container').style.display = 'none';
+            document.getElementById('login-container').style.display = 'flex';
+            document.getElementById('loginForm').reset();
+            const lastUser = localStorage.getItem('taskHubLastUser');
+            if (lastUser) document.getElementById('loginUser').value = lastUser;
+        }
+
+        function initApp(user) {
+            currentUser = user;
+            document.getElementById('login-container').style.display = 'none';
+            document.getElementById('app-container').style.display = 'flex';
+
+            let rawTasks = JSON.parse(localStorage.getItem(`${currentUser}_tasks`)) || [];
+            tasks = rawTasks.map(t => ({ 
+                ...t, 
+                desc: t.desc || '', 
+                notes: t.notes || '', 
+                time: t.time || '', 
+                subtasks: t.subtasks || [] 
+            }));
+            
+            statuses = JSON.parse(localStorage.getItem(`${currentUser}_statuses`)) || ['Pending', 'In Progress', 'Completed'];
+            departments = JSON.parse(localStorage.getItem(`${currentUser}_depts`)) || ['Personal', 'Work', 'Groceries'];
+
+            renderCategories();
+            renderView();
+        }
+
+        function saveData() {
+            localStorage.setItem(`${currentUser}_tasks`, JSON.stringify(tasks));
+            localStorage.setItem(`${currentUser}_statuses`, JSON.stringify(statuses));
+            localStorage.setItem(`${currentUser}_depts`, JSON.stringify(departments));
+        }
+
+        function toggleShowCompleted() {
+            showCompleted = !showCompleted;
+            document.getElementById('btn-toggle-completed').innerText = showCompleted ? 'Hide Completed' : 'Show Completed';
+            renderView();
+        }
+
+        function switchView(viewName) {
+            activeView = viewName;
+            document.getElementById('btn-view-list').classList.toggle('active', viewName === 'list');
+            document.getElementById('btn-view-kanban').classList.toggle('active', viewName === 'kanban');
+            document.getElementById('btn-view-dept').classList.toggle('active', viewName === 'dept');
+            renderView();
+        }
+
+        function renderView() {
+            const listCont = document.getElementById('list-container');
+            const statusCont = document.getElementById('kanban-container');
+            const deptCont = document.getElementById('dept-container');
+            const weekCont = document.getElementById('week-container');
+
+            listCont.style.display = 'none';
+            statusCont.style.display = 'none';
+            deptCont.style.display = 'none';
+            weekCont.style.display = 'none';
+
+            if (currentFilter.type === 'next7') {
+                weekCont.style.display = 'flex';
+                renderWeekBoard();
+            } else {
+                if (activeView === 'list') { listCont.style.display = 'flex'; renderListTasks(); }
+                else if (activeView === 'kanban') { statusCont.style.display = 'flex'; renderStatusBoard(); }
+                else if (activeView === 'dept') { deptCont.style.display = 'flex'; renderDeptBoard(); }
+            }
+        }
+
+        function buildCardStatusDropdown(task) {
+            return `
+                <select class="card-status-select" onchange="changeTaskStatusFromCard(${task.id}, this.value)">
+                    ${statuses.map(s => `<option value="${s}" ${task.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+            `;
+        }
+
+        function changeTaskStatusFromCard(taskId, newStatus) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task) {
+                task.status = newStatus;
+                saveData(); renderView();
+            }
+        }
+
+        function renderListTasks() {
+            const container = document.getElementById('list-container');
+            container.innerHTML = '';
+            let filteredTasks = getFilteredTasks();
+
+            filteredTasks.forEach(task => {
+                const isCompleted = task.status === 'Completed';
+                let extrasHtml = buildExtrasHtml(task);
+                const reminderStr = task.time ? ` ⏰ Reminder at ${task.time}` : '';
+                const dateDisplay = task.date ? `📅 ${task.date}` : '📅 No due date';
+
+                const row = document.createElement('div');
+                row.className = `task-row ${isCompleted ? 'completed' : ''}`;
+                
+                row.innerHTML = `
+                    <div class="task-checkbox-container" onclick="toggleTaskCompletion(${task.id})">
+                        <div class="custom-checkbox"></div>
+                    </div>
+                    <div class="task-content" ondblclick="editTask(${task.id})" title="Double-click to edit">
+                        <span class="task-title">${task.title}</span>
+                        <div class="task-meta">
+                            <span>${dateDisplay}${reminderStr}</span>
+                            <span class="badge">${task.department}</span>
+                            ${!isCompleted ? `<span class="badge">${task.status}</span>` : ''}
+                        </div>
+                        ${task.desc ? `<div class="task-desc">${task.desc}</div>` : ''}
+                        ${extrasHtml}
+                    </div>
+                    <div class="task-actions">
+                        ${task.date ? `<button onclick="syncCalendar('${task.title.replace(/'/g, "\\'")}', '${task.date}', '${task.time}', '${task.desc.replace(/'/g, "\\'")}')">Sync Calendar</button>` : ''}
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function renderStatusBoard() {
+            const container = document.getElementById('kanban-container');
+            container.innerHTML = '';
+            let filteredTasks = getFilteredTasks();
+
+            statuses.forEach(status => {
+                if (currentFilter.type === 'status' && currentFilter.value !== status) return;
+
+                const columnTasks = filteredTasks.filter(t => t.status === status);
+                const col = document.createElement('div');
+                col.className = 'kanban-column';
+                
+                col.innerHTML = `
+                    <div class="kanban-header">
+                        <span>${status}</span>
+                        <span class="kanban-count">${columnTasks.length}</span>
+                    </div>
+                    <div class="kanban-tasks-container" 
+                         ondragover="allowDrop(event)" 
+                         ondragleave="dragLeave(event)" 
+                         ondrop="dropTaskStatus(event, '${status}')">
+                        ${columnTasks.map(task => `
+                            <div class="kanban-card" draggable="true" ondragstart="dragStart(event, ${task.id})" ondblclick="editTask(${task.id})" title="Double-click to edit">
+                                <div class="card-top-row">
+                                    <div class="task-title" style="${status === 'Completed' ? 'text-decoration: line-through; color: #888;' : ''}">${task.title}</div>
+                                </div>
+                                <div class="card-badges-row">
+                                    <span class="card-badge-dept">${task.department}</span>
+                                    ${buildCardStatusDropdown(task)}
+                                </div>
+                                <div class="card-info-row">
+                                    <span>📅 ${task.date ? task.date : 'No due date'}</span>
+                                    ${task.time ? `<span style="color: var(--primary); font-weight:500;">⏰ ${task.time}</span>` : ''}
+                                </div>
+                                ${buildExtrasHtml(task)}
+                                <div class="card-footer-actions">
+                                    ${task.date ? `<button onclick="syncCalendar('${task.title.replace(/'/g, "\\'")}', '${task.date}', '${task.time}', '${task.desc.replace(/'/g, "\\'")}')">🗓️ Sync</button>` : ''}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button class="add-task-kanban" onclick="openNewTaskModal(null, '${status}', null)">+ Add Task</button>
+                `;
+                container.appendChild(col);
+            });
+        }
+
+        function renderDeptBoard() {
+            const container = document.getElementById('dept-container');
+            container.innerHTML = '';
+            let filteredTasks = getFilteredTasks();
+
+            departments.forEach(dept => {
+                if (currentFilter.type === 'department' && currentFilter.value !== dept) return;
+
+                const columnTasks = filteredTasks.filter(t => t.department === dept);
+                const col = document.createElement('div');
+                col.className = 'kanban-column';
+                
+                col.innerHTML = `
+                    <div class="kanban-header">
+                        <span>${dept}</span>
+                        <span class="kanban-count">${columnTasks.length}</span>
+                    </div>
+                    <div class="kanban-tasks-container" 
+                         ondragover="allowDrop(event)" 
+                         ondragleave="dragLeave(event)" 
+                         ondrop="dropTaskDept(event, '${dept}')">
+                        ${columnTasks.map(task => `
+                            <div class="kanban-card" draggable="true" ondragstart="dragStart(event, ${task.id})" ondblclick="editTask(${task.id})" title="Double-click to edit">
+                                <div class="card-top-row">
+                                    <div class="task-title" style="${task.status === 'Completed' ? 'text-decoration: line-through; color: #888;' : ''}">${task.title}</div>
+                                </div>
+                                <div class="card-badges-row">
+                                    <span class="card-badge-dept">${task.department}</span>
+                                    ${buildCardStatusDropdown(task)}
+                                </div>
+                                <div class="card-info-row">
+                                    <span>📅 ${task.date ? task.date : 'No due date'}</span>
+                                    ${task.time ? `<span style="color: var(--primary); font-weight:500;">⏰ ${task.time}</span>` : ''}
+                                </div>
+                                ${buildExtrasHtml(task)}
+                                <div class="card-footer-actions">
+                                    ${task.date ? `<button onclick="syncCalendar('${task.title.replace(/'/g, "\\'")}', '${task.date}', '${task.time}', '${task.desc.replace(/'/g, "\\'")}')">🗓️ Sync</button>` : ''}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button class="add-task-kanban" onclick="openNewTaskModal('${dept}', null, null)">+ Add Task</button>
+                `;
+                container.appendChild(col);
+            });
+        }
+
+        function renderWeekBoard() {
+            const container = document.getElementById('week-container');
+            container.innerHTML = '';
+            let filteredTasks = getFilteredTasks();
+
+            const today = new Date();
+            const days = [];
+            for (let i = 0; i < 7; i++) {
+                let d = new Date(today);
+                d.setDate(today.getDate() + i);
+                days.push(d);
+            }
+
+            const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+            days.forEach((day, index) => {
+                const dateStr = formatDateForInput(day);
+                let colTitle = dayNames[day.getDay()];
+                if (index === 0) colTitle += " (Today)";
+                if (index === 1) colTitle += " (Tomorrow)";
+
+                const columnTasks = filteredTasks.filter(t => t.date === dateStr);
+                
+                const col = document.createElement('div');
+                col.className = 'kanban-column';
+                col.innerHTML = `
+                    <div class="kanban-header">
+                        <span>${colTitle}</span>
+                        <span class="kanban-count">${columnTasks.length}</span>
+                    </div>
+                    <div class="kanban-tasks-container" 
+                         ondragover="allowDrop(event)" 
+                         ondragleave="dragLeave(event)" 
+                         ondrop="dropTaskDate(event, '${dateStr}')">
+                        ${columnTasks.map(task => `
+                            <div class="kanban-card" draggable="true" ondragstart="dragStart(event, ${task.id})" ondblclick="editTask(${task.id})" title="Double-click to edit">
+                                <div class="card-top-row">
+                                    <div class="task-title" style="${task.status === 'Completed' ? 'text-decoration: line-through; color: #888;' : ''}">${task.title}</div>
+                                </div>
+                                <div class="card-badges-row">
+                                    <span class="card-badge-dept">${task.department}</span>
+                                    ${buildCardStatusDropdown(task)}
+                                </div>
+                                ${buildExtrasHtml(task)}
+                                <div class="card-footer-actions">
+                                    <button onclick="syncCalendar('${task.title.replace(/'/g, "\\'")}', '${task.date}', '${task.time}', '${task.desc.replace(/'/g, "\\'")}')">🗓️ Sync</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button class="add-task-kanban" onclick="openNewTaskModal(null, null, '${dateStr}')">+ Add Task</button>
+                `;
+                container.appendChild(col);
+            });
+        }
+
+        function dragStart(event, taskId) {
+            event.dataTransfer.setData("taskId", taskId);
+            setTimeout(() => { event.target.style.opacity = '0.5'; }, 0);
+        }
+
+        function allowDrop(event) {
+            event.preventDefault();
+            event.currentTarget.classList.add('drag-over');
+        }
+
+        function dragLeave(event) {
+            event.currentTarget.classList.remove('drag-over');
+        }
+
+        document.addEventListener("dragend", function(event) {
+            if (event.target.classList.contains('kanban-card')) {
+                event.target.style.opacity = '1';
+            }
+        });
+
+        function dropTaskStatus(event, newStatus) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('drag-over');
+            const taskId = parseInt(event.dataTransfer.getData("taskId"));
+            
+            const taskIndex = tasks.findIndex(t => t.id === taskId);
+            if (taskIndex !== -1) {
+                tasks[taskIndex].status = newStatus;
+                saveData(); renderView();
+            }
+        }
+
+        function dropTaskDept(event, newDept) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('drag-over');
+            const taskId = parseInt(event.dataTransfer.getData("taskId"));
+            
+            const taskIndex = tasks.findIndex(t => t.id === taskId);
+            if (taskIndex !== -1) {
+                tasks[taskIndex].department = newDept;
+                saveData(); renderView();
+            }
+        }
+
+        function dropTaskDate(event, newDateStr) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('drag-over');
+            const taskId = parseInt(event.dataTransfer.getData("taskId"));
+            
+            const taskIndex = tasks.findIndex(t => t.id === taskId);
+            if (taskIndex !== -1) {
+                tasks[taskIndex].date = newDateStr;
+                saveData(); renderView();
+            }
+        }
+
+        function getFilteredTasks() {
+            let result = tasks;
+
+            if (currentFilter.type === 'status') {
+                result = result.filter(t => t.status === currentFilter.value);
+            } else if (currentFilter.type === 'department') {
+                result = result.filter(t => t.department === currentFilter.value);
+            } else if (currentFilter.type === 'next7') {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const next7Days = new Date(today);
+                next7Days.setDate(today.getDate() + 6); 
+                
+                result = result.filter(t => {
+                    if (!t.date) return false;
+                    const [y, m, d] = t.date.split('-');
+                    const tDate = new Date(y, m - 1, d);
+                    return tDate >= today && tDate <= next7Days;
+                });
+            }
+
+            if (!showCompleted && currentFilter.value !== 'Completed') {
+                result = result.filter(t => t.status !== 'Completed');
+            }
+
+            return result;
+        }
+
+        function buildExtrasHtml(task) {
+            let html = '';
+            if (task.notes || (task.subtasks && task.subtasks.length > 0)) {
+                html += `<div class="task-extras">`;
+                if (task.notes) html += `<div class="task-notes">${task.notes.replace(/\n/g, '<br>')}</div>`;
+                if (task.subtasks && task.subtasks.length > 0) {
+                    html += task.subtasks.map((st, i) => `
+                        <div class="subtask-item">
+                            <input type="checkbox" ${st.done ? 'checked' : ''} onchange="toggleSubtaskStatus(${task.id}, ${i})">
+                            <div style="display: flex; flex-direction: column;">
+                                <span style="${st.done ? 'text-decoration: line-through; color: #bbb;' : ''}">${st.text}</span>
+                                ${(st.date || st.time) ? `
+                                <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+                                    ${st.date ? `📅 ${st.date}` : ''} ${st.time ? `<span style="color: var(--primary); font-weight: 500;">⏰ ${st.time}</span>` : ''}
+                                    ${st.date ? `<a href="#" onclick="syncSubtaskCalendar('${task.title.replace(/'/g, "\\'")}', '${st.text.replace(/'/g, "\\'")}', '${st.date}', '${st.time || ''}'); return false;" style="color: var(--primary); text-decoration: none; margin-left: 6px; border: 1px solid var(--primary); padding: 1px 4px; border-radius: 4px; font-size: 10px;">Sync Step</a>` : ''}
+                                </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `).join('');
+                }
+                html += `</div>`;
+            }
+            return html;
+        }
+
+        function renderCategories() {
+            document.getElementById('status-filters-container').innerHTML = statuses.map(s => 
+                `<button class="filter-btn" id="filter-status-${s.replace(/\s+/g, '-')}" onclick="filterTasks('status', '${s}')">${s}</button>`
+            ).join('');
+            document.getElementById('dept-filters-container').innerHTML = departments.map(d => 
+                `<button class="filter-btn" id="filter-dept-${d.replace(/\s+/g, '-')}" onclick="filterTasks('department', '${d}')">${d}</button>`
+            ).join('');
+            
+            document.getElementById('taskStatus').innerHTML = statuses.map(s => `<option value="${s}">${s}</option>`).join('');
+            document.getElementById('taskDept').innerHTML = departments.map(d => `<option value="${d}">${d}</option>`).join('');
+        }
+
+        function toggleTaskCompletion(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task) {
+                task.status = task.status === 'Completed' ? (statuses[0] || 'Pending') : 'Completed';
+                saveData(); renderView();
+            }
+        }
+
+        function toggleSubtaskStatus(taskId, subtaskIndex) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task && task.subtasks[subtaskIndex]) {
+                task.subtasks[subtaskIndex].done = !task.subtasks[subtaskIndex].done;
+                saveData(); renderView();
+            }
+        }
+
+        function addStatus() {
+            const newStatus = prompt("Enter new Status name:");
+            if (newStatus && newStatus.trim() !== "" && !statuses.includes(newStatus.trim())) {
+                statuses.push(newStatus.trim()); saveData(); renderCategories(); renderView();
+            }
+        }
+
+        function addDepartment() {
+            const newDept = prompt("Enter new List name:");
+            if (newDept && newDept.trim() !== "" && !departments.includes(newDept.trim())) {
+                departments.push(newDept.trim()); saveData(); renderCategories(); renderView();
+            }
+        }
+
+        function filterTasks(type, value = null) {
+            currentFilter = { type, value };
+            document.getElementById('view-title').innerText = value ? value : 'All Tasks';
+            
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            if(type === 'all') document.getElementById('btn-filter-all').classList.add('active');
+            if(type === 'next7') document.getElementById('btn-filter-next7').classList.add('active');
+            if(type === 'status') document.getElementById(`filter-status-${value.replace(/\s+/g, '-')}`).classList.add('active');
+            if(type === 'department') document.getElementById(`filter-dept-${value.replace(/\s+/g, '-')}`).classList.add('active');
+            
+            const viewToggler = document.getElementById('standard-view-toggles');
+            if (type === 'next7') {
+                viewToggler.style.visibility = 'hidden';
+            } else {
+                viewToggler.style.visibility = 'visible';
+            }
+
+            renderView();
+        }
+
+        let manageType = ''; 
+
+        function openManageModal(type) {
+            manageType = type;
+            document.getElementById('manageModalTitle').innerText = type === 'department' ? 'Manage Lists' : 'Manage Statuses';
+            renderManageItems();
+            document.getElementById('manageModal').style.display = 'flex';
+        }
+
+        function closeManageModal() {
+            document.getElementById('manageModal').style.display = 'none';
+        }
+
+        function renderManageItems() {
+            const list = document.getElementById('manageItemList');
+            const items = manageType === 'department' ? departments : statuses;
+            
+            list.innerHTML = items.map(item => `
+                <div class="manage-item">
+                    <span class="manage-item-name">${item}</span>
+                    <div class="manage-actions">
+                        <button class="btn-edit-cat" onclick="renameCategory('${item}')">Rename</button>
+                        <button class="btn-delete-cat" onclick="deleteCategory('${item}')">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renameCategory(oldName) {
+            const newName = prompt(`Rename "${oldName}" to:`, oldName);
+            if (newName && newName.trim() !== "" && newName !== oldName) {
+                const arr = manageType === 'department' ? departments : statuses;
+                if (arr.includes(newName.trim())) { alert("This name already exists!"); return; }
+                
+                const index = arr.indexOf(oldName);
+                if (index !== -1) arr[index] = newName.trim();
+
+                tasks.forEach(t => {
+                    if (manageType === 'department' && t.department === oldName) t.department = newName.trim();
+                    if (manageType === 'status' && t.status === oldName) t.status = newName.trim();
+                });
+
+                if (currentFilter.type === manageType && currentFilter.value === oldName) {
+                    currentFilter.value = newName.trim();
+                    document.getElementById('view-title').innerText = newName.trim();
+                }
+
+                saveData(); renderCategories(); renderManageItems(); renderView();
+            }
+        }
+
+        function deleteCategory(name) {
+            const arr = manageType === 'department' ? departments : statuses;
+            if (arr.length <= 1) { alert(`You must have at least one ${manageType === 'department' ? 'List' : 'Status'}.`); return; }
+
+            const fallback = arr[0] === name ? arr[1] : arr[0];
+
+            if (confirm(`Delete "${name}"? \n\nAny tasks inside this will be automatically moved to "${fallback}".`)) {
+                tasks.forEach(t => {
+                    if (manageType === 'department' && t.department === name) t.department = fallback;
+                    if (manageType === 'status' && t.status === name) t.status = fallback;
+                });
+                const index = arr.indexOf(name);
+                if (index !== -1) arr.splice(index, 1);
+
+                if (currentFilter.type === manageType && currentFilter.value === name) filterTasks('all');
+                saveData(); renderCategories(); renderManageItems(); renderView();
+            }
+        }
+
+        let currentFormSubtasks = []; 
+        function renderFormSubtasks() {
+            const list = document.getElementById('formSubtaskList');
+            list.innerHTML = currentFormSubtasks.map((st, i) => `
+                <li style="flex-direction: column; align-items: flex-start; gap: 4px;">
+                    <div style="display: flex; justify-content: space-between; width: 100%;">
+                        <span style="${st.done ? 'text-decoration: line-through;' : ''}">${st.text}</span>
+                        <button type="button" class="btn-remove-subtask" onclick="removeFormSubtask(${i})">✕</button>
+                    </div>
+                    ${st.date || st.time ? `
+                    <div style="font-size: 11px; color: var(--primary);">
+                        ${st.date ? `📅 ${st.date}` : ''} ${st.time ? `⏰ ${st.time}` : ''}
+                    </div>` : ''}
+                </li>
+            `).join('');
+        }
+
+        function addSubtaskToForm() {
+            const input = document.getElementById('newSubtaskInput');
+            const dateInput = document.getElementById('newSubtaskDate');
+            const timeInput = document.getElementById('newSubtaskTime');
+            
+            if (input.value.trim() !== "") {
+                currentFormSubtasks.push({ 
+                    text: input.value.trim(), 
+                    done: false,
+                    date: dateInput.value,
+                    time: timeInput.value
+                });
+                input.value = ''; 
+                dateInput.value = ''; 
+                timeInput.value = '';
+                renderFormSubtasks();
+            }
+        }
+
+        function removeFormSubtask(index) {
+            currentFormSubtasks.splice(index, 1); renderFormSubtasks();
+        }
+
+        document.getElementById('newSubtaskInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') { e.preventDefault(); addSubtaskToForm(); }
+        });
+
+        let editingTaskId = null;
+        function editTask(id) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                editingTaskId = id; 
+                document.getElementById('taskTitle').value = task.title;
+                document.getElementById('taskDesc').value = task.desc || '';
+                document.getElementById('taskNotes').value = task.notes || '';
+                document.getElementById('taskStatus').value = task.status;
+                document.getElementById('taskDept').value = task.department;
+                document.getElementById('taskDate').value = task.date || '';
+                document.getElementById('taskTime').value = task.time || ''; 
+                
+                currentFormSubtasks = task.subtasks ? JSON.parse(JSON.stringify(task.subtasks)) : [];
+                renderFormSubtasks();
+
+                document.getElementById('modalTitle').innerText = 'Edit Task';
+                document.getElementById('btn-modal-delete').style.display = 'block'; 
+                document.getElementById('taskModal').style.display = 'flex';
+            }
+        }
+
+        document.getElementById('taskForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (editingTaskId) {
+                const taskIndex = tasks.findIndex(t => t.id === editingTaskId);
+                if (taskIndex !== -1) {
+                    tasks[taskIndex].title = document.getElementById('taskTitle').value;
+                    tasks[taskIndex].desc = document.getElementById('taskDesc').value;
+                    tasks[taskIndex].notes = document.getElementById('taskNotes').value;
+                    tasks[taskIndex].status = document.getElementById('taskStatus').value;
+                    tasks[taskIndex].department = document.getElementById('taskDept').value;
+                    tasks[taskIndex].date = document.getElementById('taskDate').value;
+                    tasks[taskIndex].time = document.getElementById('taskTime').value; 
+                    tasks[taskIndex].subtasks = [...currentFormSubtasks]; 
+                }
+            } else {
+                tasks.push({
+                    id: Date.now(),
+                    title: document.getElementById('taskTitle').value,
+                    desc: document.getElementById('taskDesc').value,
+                    notes: document.getElementById('taskNotes').value,
+                    status: document.getElementById('taskStatus').value,
+                    department: document.getElementById('taskDept').value,
+                    date: document.getElementById('taskDate').value,
+                    time: document.getElementById('taskTime').value, 
+                    subtasks: [...currentFormSubtasks]
+                });
+            }
+            saveData(); closeModal(); renderView();
+        });
+
+        function deleteTaskFromModal() {
+            if (editingTaskId) {
+                deleteTask(editingTaskId);
+                closeModal();
+            }
+        }
+
+        function deleteTask(id) { 
+            if(confirm("Are you sure you want to delete this task?")) {
+                tasks = tasks.filter(t => t.id !== id); saveData(); renderView(); 
+            }
+        }
+
+        function syncCalendar(title, date, time, desc) {
+            if(!date) return;
+            const cleanDate = date.replace(/-/g, '');
+            let dateParam = '';
+
+            if (time) {
+                const cleanTime = time.replace(/:/g, '');
+                dateParam = `${cleanDate}T${cleanTime}00/${cleanDate}T${parseInt(cleanTime.substring(0,2)) + 1}${cleanTime.substring(2,4)}00`;
+            } else {
+                dateParam = `${cleanDate}/${cleanDate}`;
+            }
+
+            const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${dateParam}&details=${encodeURIComponent(desc || '')}`;
+            window.open(url, '_blank');
+        }
+
+        function syncSubtaskCalendar(parentTitle, subtaskText, date, time) {
+            const cleanDate = date.replace(/-/g, '');
+            let dateParam = '';
+
+            if (time) {
+                const cleanTime = time.replace(/:/g, '');
+                dateParam = `${cleanDate}T${cleanTime}00/${cleanDate}T${parseInt(cleanTime.substring(0,2)) + 1}${cleanTime.substring(2,4)}00`;
+            } else {
+                dateParam = `${cleanDate}/${cleanDate}`;
+            }
+
+            const title = `${parentTitle} - ${subtaskText}`;
+            const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${dateParam}`;
+            window.open(url, '_blank');
+        }
+
+        function openNewTaskModal(defaultDept = null, defaultStatus = null, defaultDate = null) { 
+            editingTaskId = null; currentFormSubtasks = []; renderFormSubtasks();
+            document.getElementById('taskForm').reset(); 
+            
+            if(defaultStatus && statuses.includes(defaultStatus)) document.getElementById('taskStatus').value = defaultStatus;
+            else if(statuses.length > 0) document.getElementById('taskStatus').value = statuses[0];
+            
+            if(defaultDept && departments.includes(defaultDept)) document.getElementById('taskDept').value = defaultDept;
+            else if(departments.length > 0) document.getElementById('taskDept').value = departments[0];
+
+            if(defaultDate) document.getElementById('taskDate').value = defaultDate;
+            else document.getElementById('taskDate').value = '';
+
+            document.getElementById('modalTitle').innerText = 'New Task';
+            document.getElementById('btn-modal-delete').style.display = 'none'; 
+            document.getElementById('taskModal').style.display = 'flex'; 
+            setTimeout(() => document.getElementById('taskTitle').focus(), 100);
+        }
+        
+        function closeModal() { 
+            document.getElementById('taskModal').style.display = 'none'; 
+            editingTaskId = null; 
+            document.getElementById('taskForm').reset();
+            document.getElementById('btn-modal-delete').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
